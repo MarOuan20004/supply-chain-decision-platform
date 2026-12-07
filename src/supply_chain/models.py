@@ -575,10 +575,17 @@ def evaluate_catboost_across_splits(
 
         naive_diffs = (
             train_df.groupby("sku_id", sort=False)["target_demand_next_h"]
-            .diff()
+            .diff(horizon_days)
             .dropna()
             .to_numpy(dtype=np.float64)
         )
+        if len(naive_diffs) == 0:
+            naive_diffs = (
+                train_df.groupby("sku_id", sort=False)["target_demand_next_h"]
+                .diff()
+                .dropna()
+                .to_numpy(dtype=np.float64)
+            )
 
         mase = compute_mase(y_val, q50, naive_diffs)
         wape = compute_wape(y_val, q50)

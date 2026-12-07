@@ -1,4 +1,4 @@
-# ADR-008: Deterministic Post-Generation Guardrails, Human-in-the-Loop & Audit Telemetry
+# ADR-005: Deterministic Post-Generation Guardrails, Human-in-the-Loop & Audit Telemetry
 
 ## Status
 Accepted

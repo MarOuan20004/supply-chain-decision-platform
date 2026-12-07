@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
-    {name = "Marwane Hajjy", email = "marwane.hajjy@grenoble-inp.org"}
+    {name = "Marwane Hajjy", email = "marwanhajjy12@gmail.com"}
 ]
 dependencies = [
     "pydantic>=2.7.0,<3.0.0",
@@ -26,6 +26,7 @@ dependencies = [
     "matplotlib>=3.9.0,<4.0.0",
     "sqlalchemy>=2.0.0,<2.1.0",
     "mlflow>=2.14.0,<3.0.0",
+    "openpyxl>=3.1.0,<4.0.0",
 ]
 
 [project.optional-dependencies]
@@ -60,4 +61,16 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.11"
 strict = false
+warn_unused_configs = true
+warn_unused_ignores = true
+check_untyped_defs = true
+no_implicit_optional = true
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["supply_chain"]
+omit = ["tests/*"]
+
+[tool.coverage.report]
+fail_under = 70
+show_missing = true

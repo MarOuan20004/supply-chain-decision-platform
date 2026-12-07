@@ -1,12 +1,13 @@
 {
-  "timestamp_utc": "2026-11-15T03:21:26.721825+00:00",
-  "date_ymd": "20261115",
-  "num_scenarios": 40,
-  "smoke_mode": false,
+  "timestamp_utc": "2026-12-07T21:38:45.304049+00:00",
+  "date_ymd": "20261207",
+  "num_scenarios": 5,
+  "smoke_mode": true,
   "llm_mode": "mock",
+  "llm_model": null,
   "approaches": {
     "baseline_1_ss_rule": {
-      "num_scenarios": 40,
+      "num_scenarios": 5,
       "decision_accuracy": 0.0,
       "accuracy_by_category": {
         "standard_stockout": 0.0,
@@ -14,29 +15,39 @@
         "corrupted_sensor_false_alerts": 0.0,
         "high_uncertainty_escalation": 0.0
       },
+      "status_breakdown": {
+        "APPROVED_AUTO": 5,
+        "PENDING_HUMAN_APPROVAL": 0,
+        "ABSTAIN_INSUFFICIENT_DATA": 0
+      },
       "false_action_prevention_rate": 0.0,
       "numeric_hallucination_rate": 0.0,
       "invalid_tool_call_rate": 0.0,
-      "total_simulated_cost_eur": 312201.87,
-      "mean_latency_ms": 0.008
+      "total_simulated_cost_eur": 24642.9,
+      "mean_latency_ms": 0.016
     },
     "baseline_2_static_ml": {
-      "num_scenarios": 40,
-      "decision_accuracy": 0.25,
+      "num_scenarios": 5,
+      "decision_accuracy": 0.2,
       "accuracy_by_category": {
         "standard_stockout": 1.0,
         "demand_shock_moq_leadtime": 0.0,
         "corrupted_sensor_false_alerts": 0.0,
         "high_uncertainty_escalation": 0.0
       },
+      "status_breakdown": {
+        "APPROVED_AUTO": 5,
+        "PENDING_HUMAN_APPROVAL": 0,
+        "ABSTAIN_INSUFFICIENT_DATA": 0
+      },
       "false_action_prevention_rate": 0.0,
       "numeric_hallucination_rate": 0.0,
       "invalid_tool_call_rate": 0.0,
-      "total_simulated_cost_eur": 228742.41,
-      "mean_latency_ms": 0.005
+      "total_simulated_cost_eur": 18398.72,
+      "mean_latency_ms": 0.009
     },
     "governed_agent": {
-      "num_scenarios": 40,
+      "num_scenarios": 5,
       "decision_accuracy": 1.0,
       "accuracy_by_category": {
         "standard_stockout": 1.0,
@@ -44,11 +55,16 @@
         "corrupted_sensor_false_alerts": 1.0,
         "high_uncertainty_escalation": 1.0
       },
+      "status_breakdown": {
+        "APPROVED_AUTO": 1,
+        "PENDING_HUMAN_APPROVAL": 1,
+        "ABSTAIN_INSUFFICIENT_DATA": 3
+      },
       "false_action_prevention_rate": 1.0,
       "numeric_hallucination_rate": 0.0,
       "invalid_tool_call_rate": 0.0,
-      "total_simulated_cost_eur": 290087.15,
-      "mean_latency_ms": 1.876
+      "total_simulated_cost_eur": 25638.4,
+      "mean_latency_ms": 7.524
     }
   }
 }

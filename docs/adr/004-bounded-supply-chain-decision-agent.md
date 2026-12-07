@@ -1,4 +1,4 @@
-# ADR-007: Bounded Multi-Step Autonomous Decision Agent Architecture
+# ADR-004: Bounded Multi-Step Autonomous Decision Agent Architecture
 
 ## Status
 Accepted

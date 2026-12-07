@@ -1,4 +1,4 @@
-.PHONY: install db-init baselines train test benchmark lint format clean
+.PHONY: install db-init real-data baselines train check-ready benchmark test lint format clean
 
 PYTHON ?= python3
 
@@ -9,11 +9,17 @@ install:
 db-init:
 	$(PYTHON) -m supply_chain.data_pipeline --init-db
 
+real-data:
+	$(PYTHON) scripts/prepare_real_retail_dataset.py
+
 baselines:
 	$(PYTHON) scripts/run_baselines_mlflow.py
 
 train:
 	$(PYTHON) scripts/train_and_register_mlflow.py
+
+check-ready:
+	$(PYTHON) -c "from pathlib import Path; from supply_chain.config import settings; from supply_chain.mlflow_loader import load_champion_bundle; assert Path(settings.sqlite_db_path).is_file(), f'Missing DB: {settings.sqlite_db_path}. Run make db-init'; bundle = load_champion_bundle(settings); print('Ready! DB:', settings.sqlite_db_path, 'Champion models:', bundle.versions)"
 
 benchmark:
 	$(PYTHON) benchmarks/evaluate_agent_vs_baselines.py

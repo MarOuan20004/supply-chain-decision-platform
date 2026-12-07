@@ -1,4 +1,4 @@
-# ADR-009: Deterministic 40-Scenario Incident Benchmark Suite & Continuous Integration
+# ADR-006: Deterministic 40-Scenario Incident Benchmark Suite & Continuous Integration
 
 ## Status
 Accepted

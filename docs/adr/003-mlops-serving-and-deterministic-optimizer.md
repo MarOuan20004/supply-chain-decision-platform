@@ -1,4 +1,4 @@
-# ADR-006: High-Throughput Model Serving via Lifespan Preloading and Vectorized Inventory Optimization
+# ADR-003: High-Throughput Model Serving via Lifespan Preloading and Vectorized Inventory Optimization
 
 ## Status
 Accepted

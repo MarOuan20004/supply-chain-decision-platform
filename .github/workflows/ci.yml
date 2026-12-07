@@ -9,7 +9,7 @@ on:
 jobs:
   quality-tests-and-smoke-bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 12
 
     steps:
       - name: Checkout repository
@@ -32,20 +32,10 @@ jobs:
           ruff format --check src/ scripts/ benchmarks/ tests/
           mypy src/
 
-      - name: Run Unit, API, Guardrail & Benchmark Tests (No Network)
+      - name: Run Full Unit, Calibration, API, Guardrail & Benchmark Suite
         run: |
-          pytest tests/test_no_leakage.py \
-                 tests/test_schemas.py \
-                 tests/test_optimizer.py \
-                 tests/test_api.py \
-                 tests/test_agent_schemas.py \
-                 tests/test_agent_tools.py \
-                 tests/test_agent_orchestrator.py \
-                 tests/test_agent_guardrails.py \
-                 tests/test_telemetry.py \
-                 tests/test_hitl_api.py \
-                 tests/test_benchmark.py \
-                 -v
+          pytest tests/ --ignore=tests/test_smoke_train.py \
+                 --cov=supply_chain --cov-report=term-missing --cov-fail-under=70 -v
 
       - name: Smoke Test Agent vs Baselines Benchmark (5 Scenarios)
         run: |

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Execution des baselines causales et journalisation dans MLflow."""
+"""Causal baseline evaluation and MLflow experiment tracking."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 from pathlib import Path
@@ -32,19 +33,19 @@ logger = logging.getLogger("run_baselines_mlflow")
 
 
 def format_baselines_markdown(summaries: list[BaselineComparisonSummary]) -> str:
-    """Genere le rapport Markdown comparatif des baselines sur les 4 plis temporels."""
+    """Generate the comparative English Markdown report across 4 temporal folds."""
     lines = [
-        "# SupplyChain-Decision-Platform -- Rapport des Baselines MLOps",
+        "# SupplyChain-Decision-Platform -- MLOps Baselines Report",
         "",
-        "## 1. Synthese Globale sur 4 Plis Temporels (`ExpandingWindowTimeSplit`)",
+        "## 1. Global Summary across 4 Temporal Folds (`ExpandingWindowTimeSplit`)",
         "",
-        "| Modele Baseline | Horizon | MASE (Mean +/- Std) | WAPE (Mean +/- Std) | Pinball Moy. "
+        "| Baseline Model | Horizon | MASE (Mean +/- Std) | WAPE (Mean +/- Std) | Mean Pinball "
         "| PR-AUC (Mean +/- Std) | Brier Score | ECE |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
     for s in summaries:
         row = (
-            f"| `{s.model_name}` | {s.horizon_days}j | "
+            f"| `{s.model_name}` | {s.horizon_days}d | "
             f"**{s.mase_mean:.4f}** +/- {s.mase_std:.4f} | "
             f"**{s.wape_mean:.4f}** +/- {s.wape_std:.4f} | {s.mean_pinball_avg:.4f} | "
             f"**{s.pr_auc_mean:.4f}** +/- {s.pr_auc_std:.4f} | {s.brier_score_mean:.4f} | "
@@ -52,12 +53,12 @@ def format_baselines_markdown(summaries: list[BaselineComparisonSummary]) -> str
         )
         lines.append(row)
 
-    lines.extend(["", "## 2. Detail par Pli Temporel (Verification de Non-Chevauchement)", ""])
+    lines.extend(["", "## 2. Per-Fold Breakdown (Zero-Overlap Verification)", ""])
     for s in summaries:
-        lines.append(f"### Modele : `{s.model_name}`")
+        lines.append(f"### Model: `{s.model_name}`")
         lines.append("")
         lines.append(
-            "| Pli | Periode Train | Periode Validation | MASE | WAPE | Pinball (q10/q50/q90) "
+            "| Fold | Train Period | Validation Period | MASE | WAPE | Pinball (q10/q50/q90) "
             "| PR-AUC | Brier |"
         )
         lines.append("| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
@@ -75,11 +76,16 @@ def format_baselines_markdown(summaries: list[BaselineComparisonSummary]) -> str
 
 
 def main() -> None:
-    if not settings.sqlite_db_path.is_file():
-        logger.info("Initialisation de la base SQL %s...", settings.sqlite_db_path)
-        generate_synthetic_supply_chain_db()
+    parser = argparse.ArgumentParser(description="Run causal baselines with MLflow tracking.")
+    parser.add_argument("--db-path", type=Path, default=settings.sqlite_db_path)
+    parser.add_argument("--report-prefix", type=str, default="")
+    args = parser.parse_args()
 
-    daily_df, deliv_df = load_raw_tables_from_sql(settings.sqlite_db_path)
+    if not args.db_path.is_file():
+        logger.info("Initializing synthetic SQLite database %s...", args.db_path)
+        generate_synthetic_supply_chain_db(db_path=args.db_path)
+
+    daily_df, deliv_df = load_raw_tables_from_sql(args.db_path)
     feat_df = build_causal_feature_Frame(
         daily_df, deliv_df, horizon_days=settings.default_horizon_days
     )
@@ -147,8 +153,8 @@ def main() -> None:
                 )
 
     settings.results_dir.mkdir(parents=True, exist_ok=True)
-    json_path = settings.results_dir / "baselines_evaluation.json"
-    md_path = settings.results_dir / "baselines_evaluation.md"
+    json_path = settings.results_dir / f"{args.report_prefix}baselines_evaluation.json"
+    md_path = settings.results_dir / f"{args.report_prefix}baselines_evaluation.md"
 
     json_path.write_text(
         json.dumps([s.model_dump() for s in summaries], indent=2),
@@ -158,7 +164,7 @@ def main() -> None:
     md_path.write_text(md_report, encoding="utf-8")
 
     print("\n" + md_report)
-    logger.info("Rapports sauvegardes dans %s et %s", json_path, md_path)
+    logger.info("Baseline reports saved to %s and %s", json_path, md_path)
 
 
 if __name__ == "__main__":

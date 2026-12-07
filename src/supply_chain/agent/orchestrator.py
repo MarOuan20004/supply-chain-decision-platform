@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -292,9 +293,29 @@ SYSTEM_PROMPT_SUPPLY_CHAIN_AGENT = (
     "1) get_sku_forecast_and_uncertainty, 2) inspect_anomaly_diagnostics, "
     "3) query_inventory_and_supplier_sql, 4) simulate_reorder_policy, "
     "5) submit_decision_proposal. "
-    "Never perform mental arithmetic; copy exact numeric values from tool outputs into "
-    "your final DecisionReport JSON."
+    "Never perform mental arithmetic; copy exact numeric values from tool outputs. "
+    "At the end, output ONLY a raw JSON object (no markdown fences) matching DecisionReport "
+    "with keys: sku_id (str), status ('APPROVED_AUTO'|'PENDING_HUMAN_APPROVAL'|"
+    "'ABSTAIN_INSUFFICIENT_DATA'), order_qty (int), expedited (bool), "
+    "expected_total_cost_eur (float), confidence_level (float 0..1), "
+    "evidence_tool_calls (list[str]), reasoning_summary (str), abstention_reason (str|null)."
 )
+
+
+def _extract_json_payload(raw_content: Any) -> Any:
+    """Parse JSON string even if wrapped in markdown code fences or prose."""
+    if not isinstance(raw_content, str):
+        return raw_content
+    text = raw_content.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text, flags=re.DOTALL)
+    if fence_match:
+        text = fence_match.group(1).strip()
+    else:
+        first_brace = text.find("{")
+        last_brace = text.rfind("}")
+        if first_brace != -1 and last_brace > first_brace:
+            text = text[first_brace : last_brace + 1]
+    return json.loads(text)
 
 
 @dataclass
@@ -365,6 +386,29 @@ class BoundedSupplyChainOrchestrator:
             # Cas A : Le LLM demande l'execution d'un ou plusieurs outils
             resp_calls = getattr(llm_response, "tool_calls", None) or []
             if resp_calls:
+                assistant_tool_calls_msg = []
+                for tc_req in resp_calls:
+                    t_name = str(
+                        getattr(tc_req, "name", None)
+                        or getattr(tc_req, "tool_name", "")
+                        or "unknown_tool"
+                    )
+                    r_args = getattr(tc_req, "arguments", {})
+                    assistant_tool_calls_msg.append(
+                        {
+                            "function": {
+                                "name": t_name,
+                                "arguments": dict(r_args) if isinstance(r_args, dict) else {},
+                            }
+                        }
+                    )
+                messages.append(
+                    {
+                        "role": "assistant",
+                        "content": getattr(llm_response, "content", None) or "",
+                        "tool_calls": assistant_tool_calls_msg,
+                    }
+                )
                 for tc_req in resp_calls:
                     t_tool0 = time.perf_counter()
                     tc_name: str = str(
@@ -430,12 +474,10 @@ class BoundedSupplyChainOrchestrator:
             )
             if content_val is not None:
                 try:
-                    raw_payload = (
-                        json.loads(content_val) if isinstance(content_val, str) else content_val
-                    )
+                    raw_payload = _extract_json_payload(content_val)
                     draft_report = DecisionReport.model_validate(raw_payload)
                     break
-                except (json.JSONDecodeError, ValidationError) as exc:
+                except (json.JSONDecodeError, ValidationError, ValueError) as exc:
                     err_msg = f"DecisionReportValidationError: {exc}"
                     schema_errors.append(err_msg)
                     messages.append(
@@ -454,11 +496,9 @@ class BoundedSupplyChainOrchestrator:
             )
             if content_val is not None:
                 try:
-                    raw_payload = (
-                        json.loads(content_val) if isinstance(content_val, str) else content_val
-                    )
+                    raw_payload = _extract_json_payload(content_val)
                     draft_report = DecisionReport.model_validate(raw_payload)
-                except (json.JSONDecodeError, ValidationError) as exc:
+                except (json.JSONDecodeError, ValidationError, ValueError) as exc:
                     schema_errors.append(f"DecisionReportValidationError: {exc}")
                     draft_report = None
 

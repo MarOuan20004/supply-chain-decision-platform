@@ -1,21 +1,25 @@
 services:
   mlflow:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: ghcr.io/mlflow/mlflow:v2.14.3
     container_name: supply-chain-mlflow
     command: >
       mlflow server
-      --backend-store-uri sqlite:///mlruns/mlflow.db
-      --default-artifact-root /app/mlruns/artifacts
+      --backend-store-uri sqlite:////mlruns/mlflow.db
+      --default-artifact-root /mlruns/artifacts
       --host 0.0.0.0
       --port 5000
     ports:
       - "5000:5000"
     volumes:
-      - ./mlruns:/app/mlruns
+      - ./mlruns:/mlruns
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=3)",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -36,12 +40,13 @@ services:
       SUPPLY_CHAIN_SQLITE_DB_PATH: "/app/data/supply_chain.db"
       SUPPLY_CHAIN_CHAMPION_ALIAS: "champion"
       SUPPLY_CHAIN_AGENT_TRACES_PATH: "/app/logs/agent_traces.jsonl"
-      SUPPLY_CHAIN_LLM_PROVIDER: "mock"
+      SUPPLY_CHAIN_LLM_PROVIDER: "${SUPPLY_CHAIN_LLM_PROVIDER:-mock}"
+      SUPPLY_CHAIN_OLLAMA_BASE_URL: "${SUPPLY_CHAIN_OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+      SUPPLY_CHAIN_OLLAMA_MODEL: "${SUPPLY_CHAIN_OLLAMA_MODEL:-qwen2.5:3b-instruct}"
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./mlruns:/app/mlruns
-
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
       interval: 10s

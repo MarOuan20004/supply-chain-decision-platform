@@ -39,6 +39,10 @@ coverage.xml
 # Databases, Models & Logs
 data/*.db
 data/*.sqlite3
+data/*.zip
+data/*.xlsx
+data/*.csv
+data/*.json
 !data/.gitkeep
 catboost_info/
 logs/*.jsonl

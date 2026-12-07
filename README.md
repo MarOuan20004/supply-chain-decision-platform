@@ -4,31 +4,36 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![CatBoost](https://img.shields.io/badge/CatBoost-1.2.5-ffcc00.svg?logo=catboost&logoColor=black)](https://catboost.ai/)
 [![MLflow](https://img.shields.io/badge/MLflow-2.14-0194E2.svg?logo=mlflow&logoColor=white)](https://mlflow.org/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED.svg?logo=docker&logoColor=white)](https://www.docker.com/)
 [![Code Style: Ruff](https://img.shields.io/badge/Code%20Style-Ruff-000000.svg)](https://github.com/astral-sh/ruff)
-[![Type Checked: Mypy](https://img.shields.io/badge/Type%20Checked-Mypy-blue.svg)](https://mypy-lang.org/)
+[![Type Checked: Mypy](https://img.shields.io/badge/Mypy-Checked-blue.svg)](https://mypy-lang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **End-to-End Predictive MLOps & Governed Autonomous Decision Engine for Multi-Horizon Supply Chain Planning, Conformal Risk Calibration, and Deterministic Guardrails.**
+> **End-to-End Predictive MLOps & Governed Autonomous Decision Engine for Multi-Horizon Supply Chain Planning, Probability Calibration, and Deterministic Guardrails.**
 
 **Author:** [Marwane Hajjy](https://github.com/MarOuan20004) (Grenoble INP - Ensimag & M2 AI UGA)  
 **Domain:** Forward Deployed AI Engineering & Autonomous Decision Systems
 
 ---
 
-## 🚀 Overview & Key Highlights
+## Scope & Limitations (Read Before Interpreting Metrics)
 
-Supply chain planners face critical operational challenges when managing hundreds of stock-keeping units (SKUs):
-1. **False Alarms & Sensor Corruption:** Triggering expensive replenishment orders on corrupted inventory readings (negative physical stock, zero unit price, supply shocks).
-2. **Uncalibrated AI Risk:** Unbounded LLMs hallucinate numbers and auto-commit large capital budgets without formal financial bounds or human oversight.
+This repository demonstrates an end-to-end supply chain decision architecture. To keep all empirical claims transparent:
 
-**SupplyChain-Decision-Platform** resolves this by fusing **calibrated predictive ML** with a **bounded autonomous agent** governed by non-bypassable post-generation guardrails.
+1. **Mock LLM vs. Live LLM Readiness:** The 40-scenario `100.0%` agent benchmark below runs with `MockLLMClient` returning scripted tool-call turns over deterministic fixtures. **It proves that the bounded orchestrator, Pydantic v2 tool contracts, HITL state machine, and deterministic post-generation guardrails (`GR-01`–`GR-04`) behave as specified — it does not prove unscripted live LLM reasoning accuracy.** Live execution via Ollama (`qwen2.5:3b-instruct`) or OpenAI/Mistral APIs (`--llm-mode ollama|openai --live-subset 10`) is implemented in [`benchmarks/evaluate_agent_vs_baselines.py`](benchmarks/evaluate_agent_vs_baselines.py), but was not executed locally due to CPU-only / host disk constraints.
+2. **Real Public Retail Demand vs. Policy-Simulated Inventory:** `make db-init` builds a deterministic synthetic ERP SQLite database (`50 SKUs x 400 days`). To validate forecasting beyond synthetic data, `make real-data` ingests real daily sales & prices from **UCI Online Retail II** (`30 SKUs`, `739 days`, `22,170 rows`; see [`docs/DATA_CARD.md`](docs/DATA_CARD.md)), paired with policy-simulated inventory balances and supplier deliveries since retail logs do not disclose internal warehouse stock.
+3. **Simulated Cost Trade-Off:** In the 40-scenario benchmark, **Baseline 2 (Static ML)** shows a lower total simulated cost (`228,742.41 EUR`) than the **Governed Agent** (`290,087.15 EUR`). Because the agent strictly abstains (`order_qty = 0`) on `10` extreme-uncertainty scenarios (`(q90 - q10) / q50 > 0.80`) and `10` corrupted-sensor alerts rather than ordering blindly, the simulator still charges its `3.5x` theoretical stockout penalty on those abstentions. The agent is designed for **risk governance and zero false auto-approvals**, not blind cost minimization.
+4. **Type Checking Scope:** Static checks run `mypy src/` with `check_untyped_defs = true`, `no_implicit_optional = true`, and `warn_unused_ignores = true` (rather than `strict = true`).
+
+---
+
+## Architecture Overview
 
 ```text
                                 SUPPLY CHAIN DECISION PLATFORM ARCHITECTURE
 
   +-------------------------------------------------------------------------------------------------+
-  | RELATIONAL STORAGE & CAUSAL FEATURE ENGINEERING (data/supply_chain.db)                          |
+  | RELATIONAL STORAGE & CAUSAL FEATURE ENGINEERING (data/supply_chain.db | supply_chain_real.db)   |
   |                                                                                                 |
   |   • SQLite Relational Schema: skus, daily_demand, inventory_snapshots, supplier_deliveries      |
   |   • Causal Feature Pipeline: strictly Ft-measurable lags & rolling windows (Zero Future Leakage)|
@@ -49,7 +54,7 @@ Supply chain planners face critical operational challenges when managing hundred
   +-------------------------------------------------------------------------------------------------+
   | PRODUCTION REST API MICROSERVICE (FastAPI on CPU)                                              |
   |                                                                                                 |
-  |   • Lifespan Preloading: in-memory model instantiation at startup (sub-5ms inference)           |
+  |   • Lifespan Preloading: in-memory @champion model instantiation at startup                     |
   |   • Non-Blocking CPU Offloading: starlette.concurrency.run_in_threadpool worker delegation      |
   |   • Deterministic Inventory Optimizer: pure NumPy vectorized replenishment simulator            |
   +-------------------------------------------------+-----------------------------------------------+
@@ -87,142 +92,200 @@ Supply chain planners face critical operational challenges when managing hundred
 
 ---
 
-## 📊 Empirical Benchmark Results (40 Stratified Scenarios)
+## Agent & Guardrail Benchmark (40 Stratified Scenarios, Mock LLM)
 
-The platform includes an automated 3-way benchmark suite comparing operational paradigms on 40 realistic, stratified incident scenarios (`benchmarks/supply_chain_incidents_40.json`):
+Evaluated via `python3 benchmarks/evaluate_agent_vs_baselines.py` on [`benchmarks/supply_chain_incidents_40.json`](benchmarks/supply_chain_incidents_40.json) — exact numbers from [`benchmarks/results/agent_vs_baselines_latest.json`](benchmarks/results/agent_vs_baselines_latest.json) (`llm_mode: "mock"`):
 
-```bash
-# Execute the full benchmark suite
-python3 benchmarks/evaluate_agent_vs_baselines.py
-```
+### 1. Overall Comparative Metrics
 
-### Overall Comparative Metrics
-
-| Approach | Decision Accuracy | False Action Prevention (FAPR) | Numeric Hallucination (NHR) | Invalid Tool Call (ITCR) | Total Logistics Cost | Mean Latency |
+| Approach | Decision Accuracy | False Action Prevention (FAPR) | Numeric Hallucination | Invalid Tool Rate | Total Simulated Cost (EUR) | Mean Latency |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Baseline 1: (s, S) Rule** | 57.5% | 0.0% | N/A | N/A | 315,907.50 EUR | **0.03 ms** |
-| **Baseline 2: Static ML (CatBoost)** | 70.0% | 0.0% | N/A | N/A | 298,410.82 EUR | 0.28 ms |
-| **Governed Decision Agent** | **100.0%** | **100.0%** | **0.0%** | **0.0%** | **290,087.15 EUR** | 4.57 ms |
-| **Delta (Agent vs Baseline 1)** | **+42.5%** | **+100.0%** | — | — | **-25,820.35 EUR** | +4.54 ms |
-| **Delta (Agent vs Baseline 2)** | **+30.0%** | **+100.0%** | — | — | **-8,323.67 EUR** | +4.29 ms |
+| **Baseline 1: `(s, S)` Rule** | 0.0% | 0.0% | 0.0% | N/A | 312,201.87 EUR | **0.01 ms** |
+| **Baseline 2: Static ML (CatBoost)** | 25.0% | 0.0% | 0.0% | N/A | **228,742.41 EUR** | 0.01 ms |
+| **Governed Decision Agent (`mock`)** | **100.0%** | **100.0%** | **0.0%** | **0.0%** | 290,087.15 EUR | 5.79 ms |
 
-### Accuracy Breakdown by Incident Category
+### 2. Decision Accuracy by Incident Category
 
-| Incident Category | Classical (s, S) Rule | Static CatBoost ML | Governed Decision Agent |
+| Incident Category (10 Scenarios Each) | `(s, S)` Rule | Static CatBoost ML | Governed Agent (`mock`) |
 | :--- | :---: | :---: | :---: |
-| **1. Foreseeable Imminent Stockouts** | 100.0% | 100.0% | **100.0%** |
-| **2. Demand Shocks with MOQ & Lead-Time Delays** | 70.0% | 100.0% | **100.0%** |
-| **3. False Alarms (Corrupted Sensor Readings)** | 60.0% | 40.0% | **100.0%** (Blocked) |
-| **4. Extreme Uncertainty Scenarios ($(q_{90}-q_{10})/q_{50} > 0.80$)** | 0.0% | 40.0% | **100.0%** (Abstained) |
+| **1. Foreseeable Imminent Stockouts** | 0.0% | 100.0% | **100.0%** |
+| **2. Demand Shocks (MOQ / Lead-Time)** | 0.0% | 0.0% | **100.0%** |
+| **3. False Alarms (Corrupted Sensors)** | 0.0% | 0.0% | **100.0%** (Blocked) |
+| **4. Extreme Uncertainty (`(q90-q10)/q50 > 0.80`)** | 0.0% | 0.0% | **100.0%** (Abstained) |
+
+### 3. Decision Status Breakdown (HITL & Abstention Reconciliation)
+
+| Approach | `APPROVED_AUTO` | `PENDING_HUMAN_APPROVAL` | `ABSTAIN_INSUFFICIENT_DATA` | Total Simulated Cost (EUR) |
+| :--- | :---: | :---: | :---: | :---: |
+| **Baseline 1: `(s, S)` Rule** | 35 | 0 | 5 | 312,201.87 EUR |
+| **Baseline 2: Static ML** | 40 | 0 | 0 | 228,742.41 EUR |
+| **Governed Decision Agent (`mock`)** | **10** | **10** | **20** | 290,087.15 EUR |
+
+- Only the `10` standard stockouts (capped `<= 4,800 EUR`) are auto-approved; all `10` demand shocks trigger mandatory HITL review (`> 5,000 EUR` or `expedited=True`), and all `20` sensor corruptions / extreme-uncertainty cases force abstention (`order_qty = 0`). See an example audited HITL escalation JSON trace in [`docs/examples/hitl_escalation_trace.json`](docs/examples/hitl_escalation_trace.json).
 
 ---
 
-## 🛠️ Quickstart
+## Multi-Horizon Forecasting & Calibration (Real Public Data + Synthetic)
 
-### 1. Installation
+Evaluated across 4 chronological expanding-window folds (`ExpandingWindowTimeSplit`, purge gap = $H$ days). Both synthetic and real-data reports use block-aligned persistence scaling (`diff(H)`) for MASE.
+
+### A. Real Public Retail Demand — UCI Online Retail II (`30 SKUs`, `739 days`, `22,170 rows`)
+
+Source: UCI Machine Learning Repository (*Online Retail II*, CC BY 4.0) with `23.59%` zero-demand calendar days and wholesale order spikes up to `4,314` units/day ([`benchmarks/results/real_data_catboost_vs_baselines.md`](benchmarks/results/real_data_catboost_vs_baselines.md), [`docs/DATA_CARD.md`](docs/DATA_CARD.md)):
+
+| Horizon | Model | MASE | WAPE | Mean Pinball | PR-AUC | Brier Score | ECE |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **7d** | `baseline_seasonal_naive_lag7` | 1.6869 | 0.9743 | 19.0275 | **0.6343** | 0.2113 | 0.1777 |
+| **7d** | `baseline_moving_average_14d` | 0.8341 | 0.4865 | 10.1139 | 0.6341 | 0.2113 | 0.1779 |
+| **7d** | `catboost_multiquantile_calibrated_sigmoid` | **0.7762** | **0.4456** | **8.0290** | 0.6340 | **0.1794** | **0.0746** |
+| **14d** | `baseline_seasonal_naive_lag7` | 2.1397 | 0.9799 | 19.0613 | 0.7272 | 0.2001 | 0.1684 |
+| **14d** | `baseline_moving_average_14d` | 0.9408 | 0.4314 | 9.3371 | 0.7271 | 0.2001 | 0.1685 |
+| **14d** | `catboost_multiquantile_calibrated_sigmoid` | **0.8501** | **0.3847** | **6.9447** | **0.7441** | **0.1632** | **0.0943** |
+| **28d** | `baseline_seasonal_naive_lag7` | 2.5953 | 0.9396 | 17.8545 | 0.7625 | 0.1971 | 0.1840 |
+| **28d** | `baseline_moving_average_14d` | 1.0936 | 0.3910 | 8.8410 | 0.7625 | 0.1971 | 0.1840 |
+| **28d** | `catboost_multiquantile_calibrated_isotonic` | **0.9091** | **0.3251** | **6.1375** | **0.7870** | **0.1431** | **0.0785** |
+
+### B. Synthetic ERP Dataset (`50 SKUs`, `400 days`, `19,650 causal rows`)
+
+Source: [`benchmarks/results/catboost_vs_baselines.md`](benchmarks/results/catboost_vs_baselines.md):
+
+| Horizon | Model | MASE | WAPE | Mean Pinball | PR-AUC | Brier Score | ECE |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **7d** | `baseline_moving_average_14d` | 0.8062 | 0.1865 | 3.0761 | **0.8515** | 0.0761 | 0.0782 |
+| **7d** | `catboost_multiquantile_calibrated_isotonic` | **0.7028** | **0.1628** | **2.0594** | 0.8190 | **0.0650** | **0.0325** |
+| **14d** | `baseline_moving_average_14d` | 0.8902 | 0.1512 | 2.7747 | **0.9163** | 0.0522 | 0.0520 |
+| **14d** | `catboost_multiquantile_calibrated_isotonic` | **0.7195** | **0.1223** | **1.5605** | 0.8839 | **0.0491** | **0.0292** |
+| **28d** | `baseline_moving_average_14d` | 1.0077 | 0.1326 | 2.5616 | **0.9541** | **0.0356** | **0.0352** |
+| **28d** | `catboost_multiquantile_calibrated_isotonic` | **0.7682** | **0.1026** | **1.2748** | 0.9190 | 0.0425 | 0.0408 |
+
+- **Honest Calibration & Classification Takeaway:** CatBoost consistently beats both baselines on **demand regression and quantile accuracy (`MASE`, `WAPE`, `Pinball`)** across every horizon on both datasets, and cuts **calibration error (`ECE`)** by `> 50%` at `7d`/`14d`. However, on the **synthetic** stockout classification task, linear `LogisticRegression` outperforms CatBoost on **PR-AUC** across all horizons (`0.85–0.95` vs `0.82–0.92`) and on 28d Brier/ECE (`0.035` vs `0.041`) because the synthetic label rule is nearly linear in inventory position; on **real UCI retail data**, CatBoost ties at `7d` (`0.6340` vs `0.6343`) and wins at `14d`/`28d` (`0.7441`/`0.7870`).
+- **Isolation Forest Anomaly Detection:** On `2,000` validation observations, Isolation Forest flagged `84` anomalies (`4.20%`) on synthetic data and `81` anomalies (`4.05%`) on real UCI retail data.
+
+### Visual Diagnostics
+
+| Real Retail Forecast vs Actual (`H=7d`) | Global TreeSHAP Importance (`H=7d`) |
+| :---: | :---: |
+| ![Real Data Forecast vs Actual](benchmarks/results/real_data_forecast_vs_actual_h7.png) | ![Real Data SHAP Feature Importance](benchmarks/results/real_data_shap_feature_importance.png) |
+
+![Out-of-Sample Reliability Diagram](benchmarks/results/reliability_diagram.png)
+
+---
+
+## Quickstart (Reproducible From a Fresh Clone)
+
+### 1. Installation & Configuration
 
 ```bash
-# Clone the repository
 git clone https://github.com/MarOuan20004/supply-chain-decision-platform.git
 cd supply-chain-decision-platform
 
-# Create virtual environment & install dependencies
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev,agent]"
+cp .env.example .env
 ```
 
-### 2. Run Quality Checks & Test Suite
+### 2. Initialize Database, Train & Promote `@champion` Models
 
 ```bash
-# Static linting and type checking
-ruff check src/ scripts/ benchmarks/ tests/
-ruff format --check src/ scripts/ benchmarks/ tests/
+# 1. Build synthetic ERP SQLite DB + evaluate baselines + train/promote MLflow @champion models
+make db-init baselines train check-ready
+
+# (Optional) Build real public retail demand DB from UCI Online Retail II & benchmark CatBoost
+make real-data
+python3 scripts/train_and_register_mlflow.py --db-path data/supply_chain_real.db --report-prefix real_data_ --skip-registry
+```
+
+### 3. Run Quality Checks & Automated Test Suite
+
+```bash
+ruff check src/ benchmarks/ tests/ scripts/
+ruff format --check src/ benchmarks/ tests/ scripts/
 mypy src/
 
-# Run complete automated test suite (51 tests)
-pytest tests/ -v
+# Full suite (51 tests including test_calibration.py, >=70% coverage gate) + MLOps smoke test
+pytest tests/ --ignore=tests/test_smoke_train.py --cov=supply_chain --cov-report=term-missing --cov-fail-under=70 -v
+pytest tests/test_smoke_train.py -m smoke -v
 ```
 
-### 3. Launch Interactive Incident Demo
+### 4. Run Benchmarks, Demo & Docker Microservices
 
 ```bash
-# Run the dual contrasting case study demo
+# Interactive incident response demo (Case 1: HITL escalation; Case 2: corrupted-sensor abstention)
 python3 scripts/demo_incident_response.py
-```
 
-### 4. Run API Microservice with Docker
+# Deterministic 40-scenario guardrail benchmark (mock) or live subset (requires Ollama/OpenAI)
+python3 benchmarks/evaluate_agent_vs_baselines.py
+# python3 benchmarks/evaluate_agent_vs_baselines.py --llm-mode ollama --live-subset 10 --timeout-sec 120
 
-```bash
+# Start decoupled MLflow server + FastAPI non-root multi-stage API container
+make check-ready
 docker compose up --build -d
 curl -s http://localhost:8000/health | jq .
 ```
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
 supply-chain-decision-platform/
 ├── src/supply_chain/           # Core library
 │   ├── config.py               # Centralized Pydantic v2 settings
 │   ├── data_pipeline.py        # SQLite schema & causal feature engineering
-│   ├── validation.py           # ExpandingWindowTimeSplit & cross-validation
-│   ├── models.py               # MultiQuantile CatBoost, Calibration & IsolationForest
+│   ├── validation.py           # ExpandingWindowTimeSplit & block-aligned MASE/WAPE/ECE
+│   ├── models.py               # MultiQuantile CatBoost, Calibration, SHAP & IsolationForest
 │   ├── optimizer.py            # Vectorized pure NumPy inventory optimizer
-│   ├── mlflow_loader.py        # @champion model registry loader
-│   ├── api.py                  # High-performance FastAPI ASGI microservice
+│   ├── mlflow_loader.py        # @champion model registry loader & promoter
+│   ├── api.py                  # FastAPI ASGI microservice (lifespan preloading + HITL)
 │   ├── schemas.py              # Strict Pydantic contracts (extra='forbid')
 │   └── agent/                  # Governed Agentic AI subsystem
 │       ├── orchestrator.py     # Bounded state machine (MAX_STEPS=5, timeout=15s)
 │       ├── tools.py            # 5 typed in-memory tool dispatchers
 │       ├── guardrails.py       # Deterministic post-generation verification
 │       ├── telemetry.py        # Append-only thread-safe JSONL logger
-│       ├── decision_store.py   # SQL decisions table persistence & HITL state
+│       ├── decision_store.py   # SQL decisions table persistence & 409 Conflict lock
 │       └── llm_client.py       # Pluggable LLMClient (Mock, Ollama, OpenAI)
-├── benchmarks/                 # Empirical evaluation harness
-│   ├── supply_chain_incidents_40.json  # 40 stratified deterministic scenarios
-│   ├── evaluate_agent_vs_baselines.py  # 3-way comparative evaluation harness
-│   └── results/                        # Versioned benchmark reports & figures
-├── scripts/                    # Operational automation scripts
-│   ├── generate_incidents_40.py        # Generates deterministic scenarios & oracles
-│   ├── demo_incident_response.py       # Interactive live demo (2 contrasting cases)
-│   ├── train_and_register_mlflow.py    # Training & MLflow registry promotion
-│   └── run_baselines_mlflow.py         # Baseline causal benchmarks
-├── tests/                      # Automated test suite (51 passing unit & integration tests)
-│   ├── test_no_leakage.py              # Zero temporal leakage mutation proofs
-│   ├── test_calibration.py            # Monotonicity & probability calibration
-│   ├── test_optimizer.py              # NumPy cost additive identity tests
-│   ├── test_api.py                    # FastAPI endpoints & MLflow mocking
-│   ├── test_agent_tools.py            # Typed tool contracts
-│   ├── test_agent_orchestrator.py     # State machine loop bounds & timeouts
-│   ├── test_agent_guardrails.py       # Adversarial guardrail tests
-│   ├── test_hitl_api.py               # HITL endpoints & idempotency tests
-│   └── test_benchmark.py              # 40-scenario benchmark & demo tests
-├── docs/                       # Architecture Decision Records (ADRs)
-│   ├── decisions.md            # ADR index and architectural roadmap
-│   └── adr/                    # Individual ADR documents (001 to 009)
-├── .github/workflows/          # Continuous Integration (GitHub Actions)
-│   └── ci.yml                  # Lint, type-check, unit tests & smoke benchmark
-├── docker-compose.yml          # Containerized deployment specification
-├── Dockerfile                  # Multi-stage production container build
-└── pyproject.toml              # Build system, dependencies, Ruff & Mypy config
+├── benchmarks/                 # Evaluation harness & results
+│   ├── supply_chain_incidents_40.json
+│   ├── evaluate_agent_vs_baselines.py
+│   └── results/                # English benchmark reports & diagnostic PNG plots
+├── scripts/                    # Operational & real-data automation scripts
+│   ├── prepare_real_retail_dataset.py  # UCI Online Retail II downloader & SQLite builder
+│   ├── train_and_register_mlflow.py    # Multi-horizon training, plots & @champion promotion
+│   ├── run_baselines_mlflow.py         # Baseline causal benchmarks
+│   ├── generate_incidents_40.py        # 40-scenario deterministic suite generator
+│   └── demo_incident_response.py       # Dual-case HITL & sensor-corruption demo
+├── tests/                      # 13 automated test files (52 tests total)
+├── docs/                       # Documentation, ADRs & examples
+│   ├── DATA_CARD.md            # UCI Online Retail II provenance & real vs simulated audit
+│   ├── decisions.md            # ADR index (001 to 006)
+│   ├── adr/                    # Contiguous ADR-001 through ADR-006
+│   └── examples/               # Audited HITL escalation JSON trace example
+├── .github/workflows/ci.yml    # Ruff, Mypy, full pytest + coverage gate & smoke benchmark
+├── docker-compose.yml          # Official MLflow image + multi-stage API service
+├── Dockerfile                  # 2-stage builder/non-root runtime image with HEALTHCHECK
+├── .dockerignore               # Excludes tests, raw datasets, mlruns & local caches
+├── .env.example                # Environment variable reference
+├── CHANGELOG.md                # Release notes (v1.0.0)
+├── CONTRIBUTING.md             # Contribution & quality gate guide
+└── pyproject.toml              # Build config, Ruff, Mypy & 70% coverage threshold
 ```
 
 ---
 
-## 🏛️ Architecture Decision Records (ADRs)
+## Architecture Decision Records (ADRs)
 
 Key architectural decisions are documented under [`docs/adr/`](docs/decisions.md):
 - **[ADR-001](docs/adr/001-temporal-data-leakage-prevention.md)**: Temporal Data Leakage Prevention in Causal Feature Pipelines
-- **[ADR-002](docs/adr/002-probabilistic-calibration-and-quantile-monotonicity.md)**: Quantile Monotonicity Enforcement & Conformal Probability Calibration
-- **[ADR-006](docs/adr/006-mlops-serving-and-deterministic-optimizer.md)**: High-Throughput Serving via Lifespan Preloading & Vectorized Inventory Optimization
-- **[ADR-007](docs/adr/007-bounded-supply-chain-decision-agent.md)**: Bounded Multi-Step Autonomous Decision Agent Architecture
-- **[ADR-008](docs/adr/008-deterministic-guardrails-hitl-telemetry.md)**: Deterministic Post-Generation Guardrails, HITL & Audit Telemetry
-- **[ADR-009](docs/adr/009-deterministic-benchmark-and-ci-reproducibility.md)**: Deterministic 40-Scenario Benchmark Suite & CI Reproducibility
+- **[ADR-002](docs/adr/002-probabilistic-calibration-and-quantile-monotonicity.md)**: Quantile Monotonicity Enforcement & Probability Calibration
+- **[ADR-003](docs/adr/003-mlops-serving-and-deterministic-optimizer.md)**: High-Throughput Serving via Lifespan Preloading & Vectorized Inventory Optimization
+- **[ADR-004](docs/adr/004-bounded-supply-chain-decision-agent.md)**: Bounded Multi-Step Autonomous Decision Agent Architecture
+- **[ADR-005](docs/adr/005-deterministic-guardrails-hitl-telemetry.md)**: Deterministic Post-Generation Guardrails, HITL & Audit Telemetry
+- **[ADR-006](docs/adr/006-deterministic-benchmark-and-ci-reproducibility.md)**: Deterministic 40-Scenario Benchmark Suite & CI Reproducibility
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

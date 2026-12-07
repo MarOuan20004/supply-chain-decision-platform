@@ -1,0 +1,42 @@
+{
+  "source": "UCI Machine Learning Repository \u2014 Online Retail II (ID 502)",
+  "url": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+  "license": "CC BY 4.0",
+  "db_path": "data/supply_chain_real.db",
+  "num_skus": 30,
+  "calendar_days": 739,
+  "date_start": "2009-12-01",
+  "date_end": "2011-12-09",
+  "total_daily_rows": 22170,
+  "supplier_deliveries_simulated": 2452,
+  "zero_demand_day_rate_pct": 23.59,
+  "demand_mean": 52.78,
+  "demand_median": 20.0,
+  "demand_p90": 133.0,
+  "demand_max": 4314.0,
+  "price_min": 0.41,
+  "price_median": 1.65,
+  "price_max": 26.04,
+  "sample_skus": [
+    {
+      "sku_id": "UCI-85123A",
+      "description": "WHITE HANGING HEART T-LIGHT HOLDER"
+    },
+    {
+      "sku_id": "UCI-21212",
+      "description": "PACK OF 72 RETRO SPOT CAKE CASES"
+    },
+    {
+      "sku_id": "UCI-20725",
+      "description": "LUNCH BAG RED SPOTTY"
+    },
+    {
+      "sku_id": "UCI-85099B",
+      "description": "JUMBO BAG RED WHITE SPOTTY"
+    },
+    {
+      "sku_id": "UCI-21080",
+      "description": "SET/20 RED SPOTTY PAPER NAPKINS"
+    }
+  ]
+}

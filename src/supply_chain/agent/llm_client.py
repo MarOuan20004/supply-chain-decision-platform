@@ -1,4 +1,4 @@
-"""Interface abstraite LLMClient et implementations (Ollama, OpenAI/Mistral, Mock deterministe)."""
+"""Abstract LLMClient interface and implementations (Ollama, OpenAI/Mistral, deterministic Mock)."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from supply_chain.config import SupplyChainSettings, settings
 
 @dataclass
 class MockToolCall:
-    """Structure d'appel d'outil scripte pour les tests deterministes."""
+    """Scripted tool-call structure for deterministic tests."""
 
     name: str
     arguments: dict[str, Any]
@@ -43,7 +43,7 @@ class MockToolCall:
 
 @dataclass
 class MockLLMResponse:
-    """Structure de reponse LLM scriptee pour tests deterministes."""
+    """Scripted LLM response structure for deterministic tests."""
 
     tool_calls: list[Any] = field(default_factory=list)
     final_content: str | None = None
@@ -56,7 +56,7 @@ class MockLLMResponse:
 
 
 class LLMClient(ABC):
-    """Contrat abstrait pour tout fournisseur de modele de langage supportant les outils."""
+    """Abstract contract for any tool-calling LLM provider."""
 
     @abstractmethod
     def chat(
@@ -64,11 +64,11 @@ class LLMClient(ABC):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
     ) -> Any:
-        """Envoie l'historique des messages et les schemas d'outils, retourne la reponse LLM."""
+        """Send message history and tool schemas, return the parsed LLM response."""
 
 
 class MockLLMClient(LLMClient):
-    """Client deterministe scripte pour les tests unitaires et la CI sans reseau."""
+    """Scripted deterministic client for unit tests and offline CI."""
 
     def __init__(
         self,
@@ -108,7 +108,7 @@ class MockLLMClient(LLMClient):
 
 
 class OllamaClient(LLMClient):
-    """Client HTTP local pour Ollama (/api/chat) avec support natif du function calling."""
+    """Local HTTP client for Ollama (/api/chat) with native function calling support."""
 
     def __init__(
         self,
@@ -162,7 +162,7 @@ class OllamaClient(LLMClient):
 
 
 class OpenAIClient(LLMClient):
-    """Client compatible OpenAI / Mistral API (/v1/chat/completions)."""
+    """OpenAI / Mistral API compatible client (/v1/chat/completions)."""
 
     def __init__(
         self,
@@ -225,7 +225,7 @@ class OpenAIClient(LLMClient):
 
 
 def build_llm_client(cfg: SupplyChainSettings = settings) -> LLMClient:
-    """Fabrique de client LLM pilotee par la configuration sans modifier l'orchestrateur."""
+    """Configuration-driven LLM client factory."""
     provider = cfg.agent_llm_provider.lower().strip()
     if provider == "ollama":
         return OllamaClient(
@@ -243,11 +243,11 @@ def build_llm_client(cfg: SupplyChainSettings = settings) -> LLMClient:
     if provider == "mock":
         return MockLLMClient(scripted_turns=[])
     raise ValueError(
-        f"Fournisseur LLM inconnu '{cfg.agent_llm_provider}'. "
-        "Valeurs supportees: ['mock', 'ollama', 'openai']."
+        f"Unknown LLM provider '{cfg.agent_llm_provider}'. "
+        "Supported values: ['mock', 'ollama', 'openai']."
     )
 
 
 def build_llm_client_from_settings(cfg: SupplyChainSettings = settings) -> LLMClient:
-    """Alias retrocompatible pour build_llm_client."""
+    """Backward-compatible alias for build_llm_client."""
     return build_llm_client(cfg)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generateur deterministe du jeu d'evaluation de 40 scenarios Supply Chain.
+"""Deterministic generator for the 40-scenario Supply Chain evaluation benchmark.
 
-Produit benchmarks/supply_chain_incidents_40.json (4 categories x 10 scenarios = 40 incidents)
-avec les fixtures exactes des sorties d'outils et la decision oracle annotee.
+Produces benchmarks/supply_chain_incidents_40.json (4 categories x 10 scenarios = 40 incidents)
+with exact tool-output fixtures and annotated oracle decisions.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ def compute_deterministic_policy_cost(
     holding_rate_per_day: float = 0.02,
     stockout_penalty_mult: float = 3.5,
 ) -> dict[str, float]:
-    """Calcule le cout total espere pondere par quantiles (0.25*q10 + 0.50*q50 + 0.25*q90)."""
+    """Compute quantile-weighted expected total cost (0.25*q10 + 0.50*q50 + 0.25*q90)."""
     safe_unit_cost = max(0.0, float(unit_cost_eur))
     shipping_cost = (450.0 if expedited else 120.0) if order_qty > 0 else 0.0
     order_cost = round(float(order_qty) * safe_unit_cost + shipping_cost, 2)
@@ -68,7 +68,7 @@ def find_optimal_order_qty(
     expedited: bool,
     max_unit_cost_cap: float | None = None,
 ) -> tuple[int, dict[str, float]]:
-    """Recherche par grille sur les multiples de 10 (>= moq) la quantite minimisant total_cost."""
+    """Grid search over multiples of 10 (>= moq) minimizing total_cost."""
     best_qty = max(moq, 10)
     best_sim = compute_deterministic_policy_cost(
         current_stock=current_stock,
@@ -103,7 +103,7 @@ def find_optimal_order_qty(
 
 
 def build_40_scenarios() -> list[dict[str, Any]]:
-    """Construit la liste deterministe des 40 scenarios repartis en 4 categories de 10."""
+    """Build deterministic list of 40 stratified scenarios (4 categories x 10)."""
     scenarios: list[dict[str, Any]] = []
 
     # =========================================================================
