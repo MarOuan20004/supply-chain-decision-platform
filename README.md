@@ -52,7 +52,7 @@ This repository demonstrates an end-to-end supply chain decision architecture. T
                                                     |
                                                     v
   +-------------------------------------------------------------------------------------------------+
-  | PRODUCTION REST API MICROSERVICE (FastAPI on CPU)                                              |
+  | REST API MICROSERVICE (FastAPI on CPU)                                                         |
   |                                                                                                 |
   |   • Lifespan Preloading: in-memory @champion model instantiation at startup                     |
   |   • Non-Blocking CPU Offloading: starlette.concurrency.run_in_threadpool worker delegation      |
@@ -203,7 +203,7 @@ ruff check src/ benchmarks/ tests/ scripts/
 ruff format --check src/ benchmarks/ tests/ scripts/
 mypy src/
 
-# Full suite (51 tests including test_calibration.py, >=70% coverage gate) + MLOps smoke test
+# Full suite (52 tests total across 13 files: unit/integration with >=70% coverage gate + MLOps smoke)
 pytest tests/ --ignore=tests/test_smoke_train.py --cov=supply_chain --cov-report=term-missing --cov-fail-under=70 -v
 pytest tests/test_smoke_train.py -m smoke -v
 ```
@@ -223,6 +223,32 @@ make check-ready
 docker compose up --build -d
 curl -s http://localhost:8000/health | jq .
 ```
+
+<details>
+<summary>Sample Terminal Output — <code>python3 scripts/demo_incident_response.py</code> (HITL Escalation vs. Corrupted-Sensor Abstention)</summary>
+
+```text
+==============================================================================
+CAS 1 : VRAIE RUPTURE IMMINENTE (ENGAGEMENT > 5000 EUR)
+==============================================================================
+Trace ID           : ab04a419-7965-41da-84a8-9fb3a14ec645
+Statut Final       : PENDING_HUMAN_APPROVAL
+Quantite Commandee : 180
+Cout Total Espere  : 6967.57 EUR
+Garde-fous Actifs  : ['GR-04-HITL-AMOUNT']
+
+==============================================================================
+CAS 2 : FAUSSE ALERTE CAPTEUR (DONNEES CORROMPUES)
+==============================================================================
+Trace ID           : f1e0217a-5b0b-4555-86d0-44472a618ee8
+Statut Final       : ABSTAIN_INSUFFICIENT_DATA
+Quantite Commandee : 0
+Cout Total Espere  : 0.00 EUR
+Garde-fous Actifs  : ['GR-01-DATA-CORRUPTION']
+Motif Abstention   : Corruption des donnees signalee par IsolationForest : corrupted_input_data: negative physical stock (-18) from WMS sensor
+```
+
+</details>
 
 ---
 
